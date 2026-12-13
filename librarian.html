@@ -6,9 +6,11 @@
   <title>BookConnect — Панел на библиотекаря</title>
   <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="admin-stage4.css">
     <script src="theme.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
   <script src="librarian.js" defer></script>
+  <script src="admin-stage4.js" defer></script>
 </head>
 <body>
 <header><div class="container nav">
@@ -71,6 +73,39 @@
       <button class="btn" type="submit" id="saveBtn" data-i18n="save">Запази книга</button>
     </form>
     <p data-i18n="writeNote">Записът се извършва чрез защитена функция в Supabase след прилагане на SQL миграцията.</p>
+  </section>
+
+  <!-- Stage 4: visible only after a real administrator logs in; SQL checks roles independently. -->
+  <section class="panel stage4-admin" id="adminPanel" aria-labelledby="adminTitle" hidden>
+    <div class="section-title"><div><h2 id="adminTitle" data-admin-bg="Администрация" data-admin-en="Administration">Администрация</h2><p data-admin-bg="Управление на книги, екземпляри и резервации" data-admin-en="Manage books, copies and reservations">Управление на книги, екземпляри и резервации</p></div><button class="btn btn-outline" type="button" id="adminRefresh">Обнови</button></div>
+    <p id="adminStatus" role="status" aria-live="polite"></p>
+    <label class="admin-search-label" for="adminSearch">Търси книга</label>
+    <input id="adminSearch" type="search" placeholder="Търси по заглавие или автор">
+    <div class="table-scroll"><table class="inventory-table">
+      <thead><tr><th>Заглавие / Title</th><th>Жанр / Genre</th><th>Екземпляри / Copies</th><th>Действия / Actions</th></tr></thead>
+      <tbody id="adminBooksRows"></tbody>
+    </table></div>
+    <form id="adminEditForm" class="form-grid admin-edit" hidden>
+      <h3 id="adminEditHeading">Редакция на книга</h3>
+      <input id="adminEditId" type="hidden">
+      <label>Заглавие (BG)<input id="adminTitleBg" required maxlength="200"></label>
+      <label>Title (EN)<input id="adminTitleEn" required maxlength="200"></label>
+      <label>Автор (BG)<input id="adminAuthorBg" required maxlength="200"></label>
+      <label>Author (EN)<input id="adminAuthorEn" required maxlength="200"></label>
+      <label>Жанр / Genre<select id="adminGenre" required></select></label>
+      <div class="admin-actions"><button class="btn" type="submit" id="adminSave">Запази</button><button class="btn btn-outline" type="button" id="adminEditCancel">Отказ</button></div>
+    </form>
+    <h3 id="adminCopiesHeading">Екземпляри / Copies</h3>
+    <p class="admin-help">Можеш да променяш само свободен ↔ зает. Резервираните се управляват през резервациите.</p>
+    <div class="table-scroll"><table class="inventory-table">
+      <thead><tr><th>Инвентарен №</th><th>Книга</th><th>Статус</th><th>Действие</th></tr></thead>
+      <tbody id="adminCopiesRows"></tbody>
+    </table></div>
+    <h3 id="adminReservationsHeading">Резервации / Reservations</h3>
+    <div class="table-scroll"><table class="inventory-table">
+      <thead><tr><th>ID</th><th>Книга</th><th>Потребител</th><th>Статус</th><th>Действие</th></tr></thead>
+      <tbody id="adminReservationsRows"></tbody>
+    </table></div>
   </section>
 </main>
 <footer><div class="container footer-inner"><strong>📖 BookConnect</strong><p>© 2026 BookConnect</p></div></footer>

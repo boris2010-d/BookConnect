@@ -21,6 +21,7 @@ function setLanguage(next) {
   $("enBtn").classList.toggle("active",next === "en");
   render();
   updateAuth();
+  window.BookConnectAdmin?.updateLanguage?.(next);
 }
 function render(){
   $("genreCount").textContent = genres.length;
@@ -62,7 +63,7 @@ async function loadData(){
   $("dbStatus").textContent=t("loaded"); render();
 }
 function isLibrarian(user){
-  return Boolean(user && user.app_metadata && user.app_metadata.role==="librarian" && !user.is_anonymous);
+  return Boolean(user && user.app_metadata && ["librarian","admin"].includes(user.app_metadata.role) && !user.is_anonymous);
 }
 function updateAuth(){
   const allowed=isLibrarian(sessionUser);
@@ -70,6 +71,7 @@ function updateAuth(){
   $("logoutBtn").hidden=!sessionUser;
   $("addPanel").hidden=!allowed;
   $("authStatus").textContent = !sessionUser?t("signedOut"):(allowed?t("signedIn"):t("noPermission"));
+  window.BookConnectAdmin?.updateAuth?.(sessionUser);
 }
 $("bgBtn").addEventListener("click",()=>setLanguage("bg"));
 $("enBtn").addEventListener("click",()=>setLanguage("en"));
