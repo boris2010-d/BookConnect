@@ -64,7 +64,7 @@ async function loadData(){
 }
 function isAdmin(user){return Boolean(user && user.app_metadata?.role==="admin" && !user.is_anonymous);}
 function isLibrarian(user){
-  return Boolean(user && user.app_metadata && ["librarian","admin"].includes(user.app_metadata.role) && !user.is_anonymous);
+  return Boolean(user && user.app_metadata && user.app_metadata.role==="librarian" && !user.is_anonymous);
 }
 function updateAuth(){
   const allowed=isLibrarian(sessionUser)||isAdmin(sessionUser);
