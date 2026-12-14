@@ -62,11 +62,12 @@ async function loadData(){
   books=bookResult.data||[]; genres=genreResult.data||[];
   $("dbStatus").textContent=t("loaded"); render();
 }
+function isAdmin(user){return Boolean(user && user.app_metadata?.role==="admin" && !user.is_anonymous);}
 function isLibrarian(user){
   return Boolean(user && user.app_metadata && ["librarian","admin"].includes(user.app_metadata.role) && !user.is_anonymous);
 }
 function updateAuth(){
-  const allowed=isLibrarian(sessionUser);
+  const allowed=isLibrarian(sessionUser)||isAdmin(sessionUser);
   $("loginForm").hidden=Boolean(sessionUser);
   $("logoutBtn").hidden=!sessionUser;
   $("addPanel").hidden=!allowed;
@@ -90,7 +91,7 @@ $("logoutBtn").addEventListener("click",async()=>{
 });
 $("addBookForm").addEventListener("submit",async event=>{
   event.preventDefault();
-  if(!isLibrarian(sessionUser)){updateAuth();return;}
+  if(!(isLibrarian(sessionUser)||isAdmin(sessionUser))){updateAuth();return;}
   $("saveBtn").disabled=true;
   const payload={
     p_title_bg:$("titleBg").value.trim(),
