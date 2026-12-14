@@ -95,13 +95,18 @@
       <label>Жанр / Genre<select id="adminGenre" required></select></label>
       <div class="admin-actions"><button class="btn" type="submit" id="adminSave">Запази</button><button class="btn btn-outline" type="button" id="adminEditCancel">Отказ</button></div>
     </form>
-    <h3 id="adminCopiesHeading">Екземпляри / Copies</h3>
+    <h3 id="adminCopiesHeading" data-admin-bg="Екземпляри" data-admin-en="Copies">Екземпляри</h3>
+    <form id="adminAddCopy" class="form-grid">
+      <label><span data-admin-bg="Книга" data-admin-en="Book">Книга</span><select id="adminCopyBook" required></select></label>
+      <label><span data-admin-bg="Инвентарен номер" data-admin-en="Inventory number">Инвентарен номер</span><input id="adminCopyNumber" maxlength="60" required></label>
+      <button type="submit" class="btn" id="adminCopyCreate" data-admin-bg="Добави екземпляр" data-admin-en="Add copy">Добави екземпляр</button>
+    </form>
     <p class="admin-help">Можеш да променяш само свободен ↔ зает. Резервираните се управляват през резервациите.</p>
     <div class="table-scroll"><table class="inventory-table">
       <thead><tr><th>Инвентарен №</th><th>Книга</th><th>Статус</th><th>Действие</th></tr></thead>
       <tbody id="adminCopiesRows"></tbody>
     </table></div>
-    <h3 id="adminReservationsHeading">Резервации / Reservations</h3>
+    <h3 id="adminReservationsHeading" data-admin-bg="Резервации" data-admin-en="Reservations">Резервации / Reservations</h3>
     <div class="table-scroll"><table class="inventory-table">
       <thead><tr><th>ID</th><th>Книга</th><th>Потребител</th><th>Статус</th><th>Действие</th></tr></thead>
       <tbody id="adminReservationsRows"></tbody>
