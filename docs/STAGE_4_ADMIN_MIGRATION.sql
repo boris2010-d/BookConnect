@@ -118,6 +118,33 @@ for insert to authenticated with check (
   and (auth.jwt()->>'is_anonymous') is distinct from 'true'
 );
 
+-- Extra copy CRUD: only admins may add or remove a free, never-reserved copy.
+create or replace function public.stage4_admin_add_copy(p_book_id bigint,p_inventory_number text)
+returns bigint language plpgsql security definer set search_path=''
+as $
+declare v_id bigint;
+begin
+  perform public.stage4_require_admin();
+  if p_book_id is null or length(trim(coalesce(p_inventory_number,'')))=0 or length(p_inventory_number)>60 then
+    raise exception 'Book and inventory number are required' using errcode='22023';
+  end if;
+  insert into public.copies(book_id,inventory_number,status)
+    values(p_book_id,trim(p_inventory_number),'available') returning id into v_id;
+  return v_id;
+end $;
+
+create or replace function public.stage4_admin_delete_copy(p_copy_id bigint)
+returns void language plpgsql security definer set search_path=''
+as $
+begin
+  perform public.stage4_require_admin();
+  perform 1 from public.copies where id=p_copy_id and status='available' for update;
+  if not found then raise exception 'Only an available copy can be deleted' using errcode='42501';end if;
+  if exists(select 1 from public.reservations where copy_id=p_copy_id) then
+    raise exception 'This copy has reservation history' using errcode='23503';end if;
+  delete from public.copies where id=p_copy_id;
+end $;
+
 -- PostgreSQL functions default to PUBLIC executable: remove that default explicitly.
 revoke all on function public.stage4_require_admin() from public,anon,authenticated;
 revoke all on function public.stage4_admin_update_book(bigint,bigint,text,text,text,text) from public,anon,authenticated;
@@ -134,3 +161,8 @@ grant execute on function public.stage4_admin_reservations() to authenticated;
 
 -- Verification after installation: test unauthenticated/ordinary-user rejection
 -- and all admin operations through the real UI. No automatic PASS without doing so.
+
+revoke all on function public.stage4_admin_add_copy(bigint,text) from public,anon,authenticated;
+revoke all on function public.stage4_admin_delete_copy(bigint) from public,anon,authenticated;
+grant execute on function public.stage4_admin_add_copy(bigint,text) to authenticated;
+grant execute on function public.stage4_admin_delete_copy(bigint) to authenticated;
