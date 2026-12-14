@@ -23,7 +23,7 @@
   function updateLanguage(language){
     state.lang=language==="en"?"en":"bg";
     const text=el("adminPanel").querySelectorAll("[data-admin-bg]");
-    text.forEach(node=>{node.textContent=node.dataset["admin"+(state.lang==="en"?"En":"Bg")]||"";});
+    text.forEach(node=>{node.textContent=node.dataset[state.lang==="en"?"adminEn":"adminBg"]||node.textContent;});
     el("adminRefresh").textContent=msg("reload");
     el("adminSearch").placeholder=msg("search");
     el("adminEditHeading").textContent=msg("edit");
@@ -32,6 +32,7 @@
     el("adminSave").textContent=msg("save");
     el("adminEditCancel").textContent=msg("cancel");
     renderBooks();renderCopies();renderReservations();
+    for(const option of el("adminCopyBook").options){const book=state.books.find(b=>String(b.id)===option.value);if(book)option.textContent=book["title_"+state.lang];}
   }
   async function rpc(name,args={}){
     const {data,error}=await db.rpc(name,args);
@@ -50,6 +51,9 @@
       if(b.error||g.error)throw new Error((b.error||g.error).message);
       state.books=b.data||[];state.genres=g.data||[];state.reservations=r||[];
       renderBooks();renderCopies();renderReservations();
+      const bookSelect=el("adminCopyBook"),previous=bookSelect.value;bookSelect.replaceChildren();
+      for(const book of state.books){const op=document.createElement("option");op.value=book.id;op.textContent=book["title_"+state.lang];bookSelect.append(op);}
+      if(previous)bookSelect.value=previous;
       status(msg("ready"));
       await loadData();
     }catch(error){status(msg("error")+error.message,true);console.error("Stage4 admin",error);}
@@ -97,7 +101,13 @@
         btn.disabled=true;
         try{await rpc("stage4_admin_set_copy_status",{p_copy_id:copy.id,p_status:sel.value});await refresh();status(msg("ok"));}
         catch(e){status(msg("error")+e.message,true);}finally{btn.disabled=false;}
-      });btn.disabled=copy.status==="reserved";act.append(btn);body.append(tr);
+      });btn.disabled=copy.status==="reserved";act.append(btn);
+      if(copy.status==="available")act.append(button(msg("remove"),async()=>{
+        if(!confirm(msg("confirmDelete")))return;
+        try{await rpc("stage4_admin_delete_copy",{p_copy_id:copy.id});await refresh();status(msg("ok"));}
+        catch(e){status(msg("error")+e.message,true);}
+      },true));
+      body.append(tr);
     }
   }
   function renderReservations(){
@@ -116,6 +126,11 @@
     if(!state.reservations.length){const tr=document.createElement("tr");const td=cell(tr,msg("none"));td.colSpan=5;body.append(tr);}
   }
   document.addEventListener("DOMContentLoaded",()=>{
+    el("adminAddCopy").addEventListener("submit",async event=>{
+      event.preventDefault();const btn=el("adminCopyCreate");btn.disabled=true;
+      try{await rpc("stage4_admin_add_copy",{p_book_id:Number(el("adminCopyBook").value),p_inventory_number:el("adminCopyNumber").value.trim()});el("adminCopyNumber").value="";await refresh();status(msg("ok"));}
+      catch(e){status(msg("error")+e.message,true);}finally{btn.disabled=false;}
+    });
     el("adminSearch").addEventListener("input",renderBooks);
     el("adminRefresh").addEventListener("click",refresh);
     el("adminEditForm").addEventListener("submit",saveBook);
