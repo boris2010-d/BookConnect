@@ -58,7 +58,10 @@
       <label><span data-i18n="password">Парола</span><input id="password" type="password" autocomplete="current-password" required></label>
       <button id="loginBtn" class="btn" type="submit" data-i18n="login">Вход</button>
     </form>
-    <p id="authStatus" role="status"></p>
+    <p id="authStatus" role="status" aria-live="polite"></p>
+    <p><a href="index.html#account" data-i18n="registerLink">Нямаш профил? Регистрирай се в каталога</a></p>
+    <p id="staffAuthHelp" data-i18n="staffAuthHelp">Регистрацията създава обикновен профил. За управление на книгите е необходима роля библиотекар или администратор.</p>
+    <button type="button" id="staffResetPassword" class="btn btn-outline" data-i18n="staffForgotPassword">Забравена парола?</button>
     <button id="logoutBtn" class="btn btn-outline" type="button" hidden data-i18n="logout">Изход</button>
   </section>
   <section class="panel" id="addPanel" aria-labelledby="addTitle" hidden>
