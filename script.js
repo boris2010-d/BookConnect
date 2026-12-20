@@ -19,7 +19,7 @@ const translations = {
     accountHelp: "Регистрирай се или влез, за да резервираш реални екземпляри от Supabase.",
     accountEmail: "Имейл", accountPassword: "Парола",
     signIn: "Вход", signUp: "Регистрация", signOut: "Изход",
-    resendConfirmation: "Изпрати потвърждение отново", forgotPassword: "Забравена парола?",
+    resendConfirmation: "Изпрати потвърждение отново", forgotPassword: "Забравена парола?", newPasswordLabel:"Нова парола (поне 6 символа)",changePassword:"Запази новата парола",
     signedOut: "Влез, за да резервираш книга.",
     confirmEmail: "Провери имейла си за потвърждение на регистрацията.",
     signedInAs: "Влязъл потребител: ",
@@ -101,7 +101,7 @@ const translations = {
     accountHelp: "Sign up or sign in to reserve real copies in Supabase.",
     accountEmail: "Email", accountPassword: "Password",
     signIn: "Sign in", signUp: "Sign up", signOut: "Sign out",
-    resendConfirmation: "Resend confirmation", forgotPassword: "Forgot password?",
+    resendConfirmation: "Resend confirmation", forgotPassword: "Forgot password?", newPasswordLabel:"New password (at least 6 characters)",changePassword:"Save new password",
     signedOut: "Sign in to reserve a book.",
     confirmEmail: "Check your email to confirm registration.",
     signedInAs: "Signed in as: ",
@@ -681,7 +681,8 @@ const authMessages={
     reset:"Ако има профил с този адрес, ще получиш инструкции за смяна на паролата.",
     emailRequired:"Въведи валиден имейл адрес.",
     passwordRequired:"Въведи парола от поне 6 символа.",
-    loginOK:"Входът е успешен."
+    loginOK:"Входът е успешен.",
+    passwordChanged:"Паролата е променена. Вече можеш да използваш новата парола."
   },
   en:{
     signedUp:"Registration succeeded. You are now signed in.",
@@ -694,7 +695,8 @@ const authMessages={
     reset:"If this address has an account, password reset instructions will be sent.",
     emailRequired:"Enter a valid email address.",
     passwordRequired:"Enter a password of at least 6 characters.",
-    loginOK:"Signed in successfully."
+    loginOK:"Signed in successfully.",
+    passwordChanged:"Password updated. You can now sign in with your new password."
   }
 };
 let authFeedbackKey=null,authFeedbackDetail="";
@@ -780,12 +782,27 @@ resetButton?.addEventListener("click",async()=>{
     showAuthFeedback("reset");
   });
 });
+document.getElementById("newPasswordForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=document.getElementById("newPasswordForm");
+  if(!form.reportValidity())return;
+  const password=document.getElementById("newPasswordValue").value;
+  const {error}=await db.auth.updateUser({password});
+  document.getElementById("newPasswordValue").value="";
+  if(error){authErrorFeedback(error);return;}
+  form.hidden=true;
+  showAuthFeedback("passwordChanged");
+});
 document.getElementById("signOutBtn").addEventListener("click",async ()=>{
   const {error}=await db.auth.signOut();
   if(error)authErrorFeedback(error);
   else showAuthFeedback(null);
 });
-db.auth.onAuthStateChange((_event,session)=>{
+db.auth.onAuthStateChange((event,session)=>{
+  if(event==="PASSWORD_RECOVERY"){
+    document.getElementById("newPasswordForm").hidden=false;
+    document.getElementById("account").scrollIntoView({block:"start"});
+  }
   currentUser=session?.user||null;
   updateAccount();
   // Defer database calls outside the auth callback.
