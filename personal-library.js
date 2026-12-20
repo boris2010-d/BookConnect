@@ -233,23 +233,36 @@ function renderPersonalDetails(book) {
     personalButton(personalText("Запази ревю","Save review"),async()=>{if(await personalLibrary.saveReview(book,{rating:Number(rating.value),comment:comment.value.trim()}))showNotice(personalText("Ревюто е запазено.","Review saved."));}),
     personalButton(personalText("Изтрий ревю","Delete review"),async()=>{if(await personalLibrary.saveReview(book,null)&&root.contains(comment))renderPersonalDetails(book);}));
   const source = publicBookSource(book);
-  if (source) { const link=personalElement("a",personalText("Пълно издание и PDF — Читанка","Full Bulgarian edition and PDF — Chitanka"),"btn btn-outline"); link.href=source;link.target="_blank";link.rel="noopener noreferrer";root.append(link); }
-  const reader = personalButton(personalText("Чети онлайн (PDF)","Read online (PDF)"),async()=>{
-    const owner=currentUser?.id;
-    if(!owner)return;
+  const external = source || {
+    url: "https://books.google.com/books?q=" + encodeURIComponent([book.title?.[language] || book.title?.bg, book.author?.[language] || book.author?.bg].filter(Boolean).join(" ")),
+    labelBg: "Потърси официално издание / откъс — Google Books",
+    labelEn: "Find an official edition / preview — Google Books"
+  };
+  const requirePremium = () => {
+    if (hasReadingPremium(currentUser, personalLibrary.read())) return true;
+    showNotice(personalText("Онлайн четенето е достъпно само с активен Premium. Влез и активирай пробния период.", "Online reading requires active Premium. Sign in and activate the free trial."));
+    return false;
+  };
+  const reader = personalButton(personalText("Чети онлайн (PDF) · Premium","Read online (PDF) · Premium"),async()=>{
+    if(!requirePremium())return;
+    const owner=currentUser.id;
     reader.disabled=true;
     try{
       const {data,error}=await db.from("book_pdfs").select("storage_path").eq("book_id",book.id).maybeSingle();
       if(error)throw error;
-      if(!data){showNotice(personalText("Няма достъпно PDF издание.","No accessible PDF edition."));return;}
+      if(currentUser?.id!==owner||!hasReadingPremium(currentUser,personalLibrary.read())||!root.contains(reader))return;
+      if(!data){showNotice(personalText("Няма качено PDF издание. Използвай бутона за външен източник.","No uploaded PDF edition. Use the external source button."));return;}
       const signed=await db.storage.from("book-pdfs").createSignedUrl(data.storage_path,300);
       if(signed.error)throw signed.error;
-      if(currentUser?.id===owner&&root.contains(reader))openCatalogPdf(book,signed.data.signedUrl);
+      if(currentUser?.id===owner&&hasReadingPremium(currentUser,personalLibrary.read())&&root.contains(reader))openCatalogPdf(book,signed.data.signedUrl);
     }catch(e){if(currentUser?.id===owner)showNotice(personalText("PDF файлът не може да бъде отворен.","PDF could not be opened."));}
     finally{reader.disabled=false;}
   });
-  reader.disabled=!currentUser;
-  root.append(reader,personalElement("p",currentUser?personalText("Достъпът зависи от наличното издание и Premium статуса.","Access depends on edition availability and Premium status."):personalText("Влез в акаунта си за онлайн четене.","Sign in to read online.")));
+  const externalButton=personalButton(personalText(external.labelBg,external.labelEn)+" · Premium",()=>{
+    if(requirePremium())window.open(external.url,"_blank","noopener,noreferrer");
+  });
+  root.append(reader,externalButton,personalElement("p",personalText("Четенето и външните връзки в BookConnect изискват активен Premium. За някои книги има само търсене на издание или откъс, а не пълен текст.","Reading and external links in BookConnect require active Premium. Some titles offer an edition search or preview only, not a full text.")));
+
 }
 function updateSearchSuggestions() {
   const input=document.getElementById("catalogSearch"),list=document.getElementById("catalogSuggestions");if(!input||!list)return;
@@ -272,11 +285,32 @@ function openCatalogPdf(book,url) {
   dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
 }
 
-// Verified public-domain edition landing pages; direct PDF embedding is not verified.
+// The server-synced expiry is required for every reading action in BookConnect.
+function hasReadingPremium(user, state, now=Date.now()) {
+  return Boolean(user?.id && state?.premiumLoaded && Number.isFinite(state.premiumUntil) && state.premiumUntil>now);
+}
+
+// Verified edition landing pages, not rehosted PDFs. Public third-party sites
+// remain publicly accessible outside BookConnect. Modern copyrighted titles
+// use an official edition/preview search unless a licensed PDF is supplied.
 function publicBookSource(book) {
   const title = String(book.title?.bg || "").trim().toLocaleLowerCase("bg-BG");
   const author = String(book.author?.bg || "").trim().toLocaleLowerCase("bg-BG");
-  if (title === "под игото" && author.includes("вазов")) return "https://chitanka.info/book/1773-pod-igoto";
-  if (title === "бай ганьо" && author.includes("константинов")) return "https://chitanka.info/book/1763-baj-ganxo";
-  return null;
+  const entries = [
+    ["под игото","вазов","https://chitanka.info/book/1773-pod-igoto","bg"],
+    ["бай ганьо","константинов","https://chitanka.info/book/1763-baj-ganxo","bg"],
+    ["немили-недраги","вазов","https://chitanka.info/text/3765-nemilinedragi","bg"],
+    ["чичовци","вазов","https://chitanka.info/text/3757-chichovtsi/4","bg"],
+    ["гордост и предразсъдъци","остин","https://www.gutenberg.org/ebooks/1342","en"],
+    ["граф монте кристо","дюма","https://www.gutenberg.org/ebooks/1184","en"],
+    ["дон кихот","сервантес","https://www.gutenberg.org/ebooks/996","en"],
+    ["моби дик","мелвил","https://www.gutenberg.org/ebooks/2701","en"],
+    ["приключенията на том сойер","твен","https://www.gutenberg.org/ebooks/74","en"],
+    ["алиса в страната на чудесата","карол","https://www.gutenberg.org/ebooks/11","en"],
+    ["престъпление и наказание","достоевски","https://www.gutenberg.org/ebooks/2554","en"],
+    ["приказки","андерсен","https://www.gutenberg.org/ebooks/1597","en"]
+  ];
+  const entry=entries.find(([t,a])=>t===title&&author.includes(a));
+  if(!entry)return null;
+  return {url:entry[2],labelBg:entry[3]==="bg"?"Чети онлайн — Читанка (BG)":"Чети онлайн — Project Gutenberg (EN)",labelEn:entry[3]==="bg"?"Read online — Chitanka (BG)":"Read online — Project Gutenberg (EN)"};
 }
