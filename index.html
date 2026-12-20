@@ -260,8 +260,15 @@
               <label><span data-i18n="accountPassword">Парола</span><input type="password" id="accountPassword" minlength="6" autocomplete="current-password" required></label>
               <button type="submit" id="signInBtn" class="btn" data-i18n="signIn">Вход</button>
               <button type="button" id="signUpBtn" class="btn btn-outline" data-i18n="signUp">Регистрация</button>
+              <button type="button" id="resendConfirmationBtn" class="btn btn-outline" data-i18n="resendConfirmation">Изпрати потвърждение отново</button>
+              <button type="button" id="resetPasswordBtn" class="btn btn-outline" data-i18n="forgotPassword">Забравена парола?</button>
             </form>
             <p id="accountStatus" role="status" aria-live="polite"></p>
+            <p id="authHelpStatus" role="status" aria-live="polite"></p>
+            <form id="newPasswordForm" class="form-grid" hidden>
+              <label><span data-i18n="newPasswordLabel">Нова парола (поне 6 символа)</span><input id="newPasswordValue" type="password" minlength="6" autocomplete="new-password" required></label>
+              <button type="submit" class="btn" data-i18n="changePassword">Запази новата парола</button>
+            </form>
             <button type="button" id="signOutBtn" class="btn btn-outline" hidden data-i18n="signOut">Изход</button>
           </div>
         </section>

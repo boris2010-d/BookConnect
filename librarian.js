@@ -4,8 +4,8 @@ const KEY = "sb_publishable_3uTZGoFy9Stvq711wkTXxg_JytjGLNA";
 const db = window.supabase.createClient(SUPABASE_URL, KEY);
 const $ = id => document.getElementById(id);
 const strings = {
-  bg: {catalog:"Каталог",dashboard:"Панел на библиотекаря",intro:"Данни от Supabase за книги и налични екземпляри.",refresh:"Обнови",genres:"Жанрове",books:"Книги",total:"Всички екземпляри",available:"Налични",inventory:"Каталог и наличности",title:"Заглавие",author:"Автор",genre:"Жанр",staff:"Вход за библиотекар",accessHelp:"Прегледът е публичен, но добавянето на книга е достъпно само за одобрен библиотекар.",email:"Имейл",password:"Парола",login:"Вход",logout:"Изход",add:"Добави книга",titleBg:"Заглавие (BG)",titleEn:"Заглавие (EN)",authorBg:"Автор (BG)",authorEn:"Автор (EN)",save:"Запази книга",writeNote:"Записът е защитен и достъпен само за библиотекар.",loading:"Зареждане...",loaded:"Данните са заредени от Supabase.",error:"Неуспешно зареждане на данните.",noBooks:"Няма намерени книги.",signedOut:"Няма влязъл потребител.",noPermission:"Потребителят няма права на библиотекар.",signedIn:"Влязъл библиотекар.",loginError:"Неуспешен вход: ",saveOk:"Книгата и първият ѝ екземпляр са добавени.",saveError:"Грешка при запис: "},
-  en: {catalog:"Catalog",dashboard:"Librarian dashboard",intro:"Live book and copy availability from Supabase.",refresh:"Refresh",genres:"Genres",books:"Books",total:"Total copies",available:"Available",inventory:"Books and inventory",title:"Title",author:"Author",genre:"Genre",staff:"Librarian sign-in",accessHelp:"Inventory is public, but adding a book requires an approved librarian account.",email:"Email",password:"Password",login:"Sign in",logout:"Sign out",add:"Add a book",titleBg:"Title (BG)",titleEn:"Title (EN)",authorBg:"Author (BG)",authorEn:"Author (EN)",save:"Save book",writeNote:"Writes are protected and limited to librarians.",loading:"Loading...",loaded:"Loaded from Supabase.",error:"Could not load data.",noBooks:"No books found.",signedOut:"Not signed in.",noPermission:"This account is not authorized as a librarian.",signedIn:"Librarian signed in.",loginError:"Sign-in failed: ",saveOk:"Book and first copy added.",saveError:"Save failed: "}
+  bg: {catalog:"Каталог",dashboard:"Панел на библиотекаря",intro:"Данни от Supabase за книги и налични екземпляри.",refresh:"Обнови",genres:"Жанрове",books:"Книги",total:"Всички екземпляри",available:"Налични",inventory:"Каталог и наличности",title:"Заглавие",author:"Автор",genre:"Жанр",staff:"Вход за библиотекар",accessHelp:"Прегледът е публичен, но добавянето на книга е достъпно само за одобрен библиотекар.",email:"Имейл",password:"Парола",login:"Вход",logout:"Изход",add:"Добави книга",titleBg:"Заглавие (BG)",titleEn:"Заглавие (EN)",authorBg:"Автор (BG)",authorEn:"Автор (EN)",save:"Запази книга",writeNote:"Записът е защитен и достъпен само за библиотекар.",loading:"Зареждане...",loaded:"Данните са заредени от Supabase.",error:"Неуспешно зареждане на данните.",noBooks:"Няма намерени книги.",signedOut:"Няма влязъл потребител.",noPermission:"Потребителят няма права на библиотекар.",signedIn:"Влязъл библиотекар.",loginError:"Неуспешен вход: ",registerLink:"Нямаш профил? Регистрирай се в каталога",staffAuthHelp:"Регистрацията създава обикновен профил. За управление на книгите трябва роля библиотекар или администратор.",staffForgotPassword:"Забравена парола?",emailNotConfirmed:"Имейлът още не е потвърден. Провери пощата си или използвай повторно изпращане от каталога.",invalidLogin:"Грешен имейл или парола.",resetSent:"Ако има профил с този имейл, ще получиш писмо за нова парола.",saveOk:"Книгата и първият ѝ екземпляр са добавени.",saveError:"Грешка при запис: "},
+  en: {catalog:"Catalog",dashboard:"Librarian dashboard",intro:"Live book and copy availability from Supabase.",refresh:"Refresh",genres:"Genres",books:"Books",total:"Total copies",available:"Available",inventory:"Books and inventory",title:"Title",author:"Author",genre:"Genre",staff:"Librarian sign-in",accessHelp:"Inventory is public, but adding a book requires an approved librarian account.",email:"Email",password:"Password",login:"Sign in",logout:"Sign out",add:"Add a book",titleBg:"Title (BG)",titleEn:"Title (EN)",authorBg:"Author (BG)",authorEn:"Author (EN)",save:"Save book",writeNote:"Writes are protected and limited to librarians.",loading:"Loading...",loaded:"Loaded from Supabase.",error:"Could not load data.",noBooks:"No books found.",signedOut:"Not signed in.",noPermission:"This account is not authorized as a librarian.",signedIn:"Librarian signed in.",loginError:"Sign-in failed: ",registerLink:"No account? Sign up in the catalog",staffAuthHelp:"Registration creates a normal account. Managing books requires librarian or administrator access.",staffForgotPassword:"Forgot password?",emailNotConfirmed:"Email not confirmed. Check your inbox or resend the confirmation from the catalog.",invalidLogin:"Incorrect email or password.",resetSent:"If this email has an account, password reset instructions will be sent.",saveOk:"Book and first copy added.",saveError:"Save failed: "}
 };
 let lang = "bg";
 let books = [];
@@ -83,8 +83,27 @@ $("loginForm").addEventListener("submit",async event=>{
   const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
   $("password").value="";
   $("loginBtn").disabled=false;
-  if(error){$("authStatus").textContent=t("loginError")+error.message;return;}
+  if(error){
+    const code=String(error.code||"").toLowerCase();
+    $("authStatus").textContent=code==="email_not_confirmed"||/email not confirmed/i.test(error.message)
+      ? t("emailNotConfirmed")
+      : (code==="invalid_credentials"||/invalid login credentials/i.test(error.message)
+          ? t("invalidLogin") : t("loginError")+error.message);
+    return;
+  }
   sessionUser=data.user;updateAuth();
+});
+$("staffResetPassword").addEventListener("click",async()=>{
+  const email=$("email").value.trim().toLowerCase();
+  if(!email||!$("email").checkValidity()){$("authStatus").textContent=t("email");$("email").focus();return;}
+  const button=$("staffResetPassword");button.disabled=true;
+  try{
+    const {error}=await db.auth.resetPasswordForEmail(email,{
+      redirectTo:new URL("index.html",window.location.href).href+"#account"
+    });
+    $("authStatus").textContent=error?t("loginError")+error.message:t("resetSent");
+  }catch(error){$("authStatus").textContent=t("loginError")+error.message;}
+  finally{button.disabled=false;}
 });
 $("logoutBtn").addEventListener("click",async()=>{
   await db.auth.signOut(); sessionUser=null;updateAuth();
