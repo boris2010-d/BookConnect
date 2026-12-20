@@ -244,6 +244,7 @@ function setLanguage(lang) {
   renderBooks();
   renderReservations();
   updateAccount();
+  if(authFeedbackKey)showAuthFeedback(authFeedbackKey,authFeedbackDetail);
 
   if (selectedBookId !== null) {
     openBook(selectedBookId);
@@ -664,28 +665,123 @@ document.addEventListener("keydown", event => {
   }
 });
 
-// ACCOUNT AUTHENTICATION
-document.getElementById("accountForm").addEventListener("submit",async event=>{
+// ACCOUNT AUTHENTICATION — public registration creates normal users only.
+// Email confirmation is controlled by Supabase Auth, not by the browser.
+const authMessages={
+  bg:{
+    signedUp:"Регистрацията е успешна. Вече си влязъл в профила си.",
+    verify:"Регистрацията е приета. Провери имейла си (включително Спам) и натисни линка за потвърждение, преди да влезеш.",
+    incorrect:"Невалиден имейл или парола. Ако имаш нов профил, първо потвърди имейла си.",
+    unconfirmed:"Имейлът все още не е потвърден. Отвори писмото за регистрация или използвай „Изпрати потвърждение отново“.",
+    rate:"Твърде много опити. Опитай отново малко по-късно.",
+    generic:"Възникна грешка при удостоверяването: ",
+    resent:"Ако адресът има непотвърдена регистрация, ще получиш ново писмо. Провери и папката Спам.",
+    reset:"Ако има профил с този адрес, ще получиш инструкции за смяна на паролата.",
+    emailRequired:"Въведи валиден имейл адрес.",
+    passwordRequired:"Въведи парола от поне 6 символа.",
+    loginOK:"Входът е успешен."
+  },
+  en:{
+    signedUp:"Registration succeeded. You are now signed in.",
+    verify:"Registration received. Check your email (including spam) and follow the confirmation link before signing in.",
+    incorrect:"Invalid email or password. If this account is new, confirm your email first.",
+    unconfirmed:"Email not confirmed. Open your signup email or use Resend confirmation.",
+    rate:"Too many attempts. Please try again later.",
+    generic:"Authentication error: ",
+    resent:"If there is an unconfirmed registration for this address, a confirmation email will be sent. Check spam too.",
+    reset:"If this address has an account, password reset instructions will be sent.",
+    emailRequired:"Enter a valid email address.",
+    passwordRequired:"Enter a password of at least 6 characters.",
+    loginOK:"Signed in successfully."
+  }
+};
+let authFeedbackKey=null,authFeedbackDetail="";
+function showAuthFeedback(key,detail=""){
+  authFeedbackKey=key;authFeedbackDetail=detail;
+  const box=document.getElementById("authHelpStatus");
+  if(box)box.textContent=(authMessages[language]?.[key]||authMessages.bg[key]||"")+detail;
+}
+function authErrorFeedback(error){
+  const code=String(error?.code||"").toLowerCase();
+  const message=String(error?.message||"");
+  if(code==="email_not_confirmed"||/email not confirmed/i.test(message))return showAuthFeedback("unconfirmed");
+  if(code==="invalid_credentials"||/invalid login credentials/i.test(message))return showAuthFeedback("incorrect");
+  if(code.includes("rate_limit")||/rate limit|too many requests/i.test(message))return showAuthFeedback("rate");
+  showAuthFeedback("generic",message);
+}
+const accountForm=document.getElementById("accountForm");
+const accountEmail=document.getElementById("accountEmail");
+const accountPassword=document.getElementById("accountPassword");
+const loginButton=document.getElementById("signInBtn");
+const signupButton=document.getElementById("signUpBtn");
+const resendButton=document.getElementById("resendConfirmationBtn");
+const resetButton=document.getElementById("resetPasswordBtn");
+let authBusy=false;
+async function withAuthBusy(fn){
+  if(authBusy)return;
+  authBusy=true;
+  for(const button of [loginButton,signupButton,resendButton,resetButton])if(button)button.disabled=true;
+  try{await fn();}catch(error){authErrorFeedback(error);}
+  finally{
+    authBusy=false;
+    for(const button of [loginButton,signupButton,resendButton,resetButton])if(button)button.disabled=false;
+  }
+}
+function enteredEmail(){
+  const email=accountEmail.value.trim().toLowerCase();
+  if(!email||!accountEmail.checkValidity()){showAuthFeedback("emailRequired");return null;}
+  return email;
+}
+accountForm.addEventListener("submit",async event=>{
   event.preventDefault();
-  const email=document.getElementById("accountEmail").value.trim();
-  const password=document.getElementById("accountPassword").value;
-  const {error}=await db.auth.signInWithPassword({email,password});
-  document.getElementById("accountPassword").value="";
-  if(error)showNotice(t("authError")+error.message);
+  if(!accountForm.reportValidity())return;
+  await withAuthBusy(async()=>{
+    const email=enteredEmail();if(!email)return;
+    const {data,error}=await db.auth.signInWithPassword({email,password:accountPassword.value});
+    accountPassword.value="";
+    if(error){authErrorFeedback(error);return;}
+    currentUser=data.user;updateAccount();
+    showAuthFeedback("loginOK");
+  });
 });
-document.getElementById("signUpBtn").addEventListener("click",async ()=>{
-  const form=document.getElementById("accountForm");
-  if(!form.reportValidity())return;
-  const email=document.getElementById("accountEmail").value.trim();
-  const password=document.getElementById("accountPassword").value;
-  const {data,error}=await db.auth.signUp({email,password});
-  document.getElementById("accountPassword").value="";
-  if(error)showNotice(t("authError")+error.message);
-  else if(!data.session)showNotice(t("confirmEmail"));
+signupButton.addEventListener("click",async()=>{
+  if(!accountForm.reportValidity())return;
+  await withAuthBusy(async()=>{
+    const email=enteredEmail();if(!email)return;
+    const {data,error}=await db.auth.signUp({
+      email,password:accountPassword.value,
+      options:{emailRedirectTo:window.location.origin+window.location.pathname}
+    });
+    accountPassword.value="";
+    if(error){authErrorFeedback(error);return;}
+    showAuthFeedback(data.session?"signedUp":"verify");
+  });
+});
+resendButton?.addEventListener("click",async()=>{
+  const email=enteredEmail();if(!email)return;
+  await withAuthBusy(async()=>{
+    const {error}=await db.auth.resend({
+      type:"signup",email,
+      options:{emailRedirectTo:window.location.origin+window.location.pathname}
+    });
+    if(error){authErrorFeedback(error);return;}
+    showAuthFeedback("resent");
+  });
+});
+resetButton?.addEventListener("click",async()=>{
+  const email=enteredEmail();if(!email)return;
+  await withAuthBusy(async()=>{
+    const {error}=await db.auth.resetPasswordForEmail(email,{
+      redirectTo:window.location.origin+window.location.pathname
+    });
+    if(error){authErrorFeedback(error);return;}
+    showAuthFeedback("reset");
+  });
 });
 document.getElementById("signOutBtn").addEventListener("click",async ()=>{
   const {error}=await db.auth.signOut();
-  if(error)showNotice(t("authError")+error.message);
+  if(error)authErrorFeedback(error);
+  else showAuthFeedback(null);
 });
 db.auth.onAuthStateChange((_event,session)=>{
   currentUser=session?.user||null;
